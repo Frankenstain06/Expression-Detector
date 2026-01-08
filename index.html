@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChromaFlow - Emotion to Music & Visuals</title>
+    
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- p5.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+    
+    <!-- Tone.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    
+    <!-- face-api.js for emotion detection -->
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+</head>
+<body>
+    <!-- Main Canvas Container -->
+    <div id="canvas-container"></div>
+    
+    <!-- Hidden Webcam Video -->
+    <video id="webcam" autoplay muted playsinline></video>
+    
+    <!-- Loading Screen -->
+    <div id="loading-screen">
+        <div class="loader-content">
+            <div class="logo-text">CHROMAFLOW</div>
+            <div class="loader-ring">
+                <div class="ring-segment"></div>
+                <div class="ring-segment"></div>
+                <div class="ring-segment"></div>
+            </div>
+            <p class="loading-text">Loading AI Models...</p>
+            <div class="progress-bar">
+                <div class="progress-fill" id="load-progress"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Main UI Overlay -->
+    <div id="ui-overlay">
+        <!-- Header -->
+        <header id="app-header">
+            <div class="logo">
+                <span class="logo-icon">◈</span>
+                <span class="logo-name">CHROMAFLOW</span>
+            </div>
+            <div class="header-status">
+                <span class="status-dot" id="status-dot"></span>
+                <span class="status-text" id="status-text">Initializing</span>
+            </div>
+        </header>
+        
+        <!-- Control Panel -->
+        <div id="control-panel">
+            <div class="panel-section">
+                <h3 class="section-title">Controls</h3>
+                <div class="button-group">
+                    <button id="start-btn" class="control-btn primary" disabled>
+                        <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                        <span>Start</span>
+                    </button>
+                    <button id="stop-btn" class="control-btn danger" disabled>
+                        <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor">
+                            <rect x="6" y="6" width="12" height="12"/>
+                        </svg>
+                        <span>Stop</span>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="panel-section">
+                <h3 class="section-title">Detected Emotion</h3>
+                <div id="emotion-display">
+                    <div class="emotion-main">
+                        <span class="emotion-icon" id="emotion-icon">😐</span>
+                        <span class="emotion-name" id="emotion-name">Neutral</span>
+                    </div>
+                    <div class="emotion-confidence">
+                        <span>Confidence:</span>
+                        <div class="confidence-bar">
+                            <div class="confidence-fill" id="confidence-fill"></div>
+                        </div>
+                        <span id="confidence-value">0%</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="panel-section">
+                <h3 class="section-title">Emotion Spectrum</h3>
+                <div id="emotion-bars">
+                    <div class="emotion-bar-item" data-emotion="happy">
+                        <span class="bar-label">Happy</span>
+                        <div class="bar-track">
+                            <div class="bar-fill happy-fill"></div>
+                        </div>
+                        <span class="bar-value">0%</span>
+                    </div>
+                    <div class="emotion-bar-item" data-emotion="sad">
+                        <span class="bar-label">Sad</span>
+                        <div class="bar-track">
+                            <div class="bar-fill sad-fill"></div>
+                        </div>
+                        <span class="bar-value">0%</span>
+                    </div>
+                    <div class="emotion-bar-item" data-emotion="angry">
+                        <span class="bar-label">Angry</span>
+                        <div class="bar-track">
+                            <div class="bar-fill angry-fill"></div>
+                        </div>
+                        <span class="bar-value">0%</span>
+                    </div>
+                    <div class="emotion-bar-item" data-emotion="surprised">
+                        <span class="bar-label">Surprised</span>
+                        <div class="bar-track">
+                            <div class="bar-fill surprised-fill"></div>
+                        </div>
+                        <span class="bar-value">0%</span>
+                    </div>
+                    <div class="emotion-bar-item" data-emotion="fearful">
+                        <span class="bar-label">Fear</span>
+                        <div class="bar-track">
+                            <div class="bar-fill fearful-fill"></div>
+                        </div>
+                        <span class="bar-value">0%</span>
+                    </div>
+                    <div class="emotion-bar-item" data-emotion="neutral">
+                        <span class="bar-label">Neutral</span>
+                        <div class="bar-track">
+                            <div class="bar-fill neutral-fill"></div>
+                        </div>
+                        <span class="bar-value">0%</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="panel-section">
+                <h3 class="section-title">Color Palette</h3>
+                <div id="palette-selector">
+                    <button class="palette-btn active" data-palette="neon" title="Neon">
+                        <div class="palette-preview neon-preview"></div>
+                    </button>
+                    <button class="palette-btn" data-palette="sunset" title="Sunset">
+                        <div class="palette-preview sunset-preview"></div>
+                    </button>
+                    <button class="palette-btn" data-palette="ocean" title="Ocean">
+                        <div class="palette-preview ocean-preview"></div>
+                    </button>
+                    <button class="palette-btn" data-palette="forest" title="Forest">
+                        <div class="palette-preview forest-preview"></div>
+                    </button>
+                    <button class="palette-btn" data-palette="cosmic" title="Cosmic">
+                        <div class="palette-preview cosmic-preview"></div>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="panel-section">
+                <h3 class="section-title">Visual Mode</h3>
+                <div id="mode-selector">
+                    <button class="mode-btn active" data-mode="particles" title="Particles">
+                        <svg viewBox="0 0 24 24" fill="currentColor">
+                            <circle cx="6" cy="6" r="2"/>
+                            <circle cx="12" cy="6" r="2"/>
+                            <circle cx="18" cy="6" r="2"/>
+                            <circle cx="6" cy="12" r="2"/>
+                            <circle cx="12" cy="12" r="2"/>
+                            <circle cx="18" cy="12" r="2"/>
+                            <circle cx="6" cy="18" r="2"/>
+                            <circle cx="12" cy="18" r="2"/>
+                            <circle cx="18" cy="18" r="2"/>
+                        </svg>
+                    </button>
+                    <button class="mode-btn" data-mode="flowfield" title="Flow Field">
+                        <svg viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                        </svg>
+                    </button>
+                    <button class="mode-btn" data-mode="waves" title="Waves">
+                        <svg viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M2 12c2-2 4-4 6-4s4 4 6 4 4-4 6-4 4 2 6 4"/>
+                        </svg>
+                    </button>
+                    <button class="mode-btn" data-mode="geometric" title="Geometric">
+                        <svg viewBox="0 0 24 24" fill="currentColor">
+                            <polygon points="12,2 22,20 2,20"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="panel-section">
+                <h3 class="section-title">Audio</h3>
+                <div class="audio-controls">
+                    <button id="sound-toggle" class="toggle-btn active">
+                        <svg class="icon-on" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                        </svg>
+                        <svg class="icon-off" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+                            <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+                        </svg>
+                    </button>
+                    <div class="volume-control">
+                        <span class="volume-label">Volume</span>
+                        <input type="range" id="volume-slider" min="0" max="100" value="70">
+                        <span id="volume-value">70%</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="panel-section">
+                <h3 class="section-title">Settings</h3>
+                <div class="settings-group">
+                    <label class="setting-item">
+                        <span>Particle Count</span>
+                        <input type="range" id="particle-count" min="50" max="500" value="200">
+                        <span id="particle-value">200</span>
+                    </label>
+                    <label class="setting-item">
+                        <span>Trail Length</span>
+                        <input type="range" id="trail-length" min="5" max="50" value="20">
+                        <span id="trail-value">20</span>
+                    </label>
+                    <label class="setting-item">
+                        <span>Sensitivity</span>
+                        <input type="range" id="sensitivity" min="1" max="10" value="5">
+                        <span id="sensitivity-value">5</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Webcam Preview -->
+        <div id="webcam-preview">
+            <div class="preview-header">
+                <span class="preview-title">Camera Feed</span>
+                <button id="toggle-preview" class="icon-btn">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                    </svg>
+                </button>
+            </div>
+            <canvas id="preview-canvas"></canvas>
+            <div class="face-indicator" id="face-indicator">
+                <span>No face detected</span>
+            </div>
+        </div>
+        
+        <!-- Info Button -->
+        <button id="info-btn" class="icon-btn floating">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+            </svg>
+        </button>
+        
+        <!-- Toggle Panel Button -->
+        <button id="toggle-panel" class="icon-btn floating panel-toggle">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+                <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/>
+            </svg>
+        </button>
+    </div>
+    
+    <!-- Info Modal -->
+    <div id="info-modal" class="modal hidden">
+        <div class="modal-content">
+            <button class="modal-close" id="close-modal">×</button>
+            <h2>About ChromaFlow</h2>
+            <div class="modal-body">
+                <p>ChromaFlow transforms your emotions into mesmerizing visual art and generative music in real-time.</p>
+                
+                <h3>How It Works</h3>
+                <ul>
+                    <li><strong>Emotion Detection:</strong> AI analyzes your facial expressions through the webcam</li>
+                    <li><strong>Visual Generation:</strong> Your emotions drive particle systems, flow fields, and color palettes</li>
+                    <li><strong>Sound Synthesis:</strong> Tone.js creates ambient soundscapes that respond to your emotional state</li>
+                </ul>
+                
+                <h3>Emotion Mappings</h3>
+                <div class="emotion-legend">
+                    <div class="legend-item">
+                        <span class="legend-color happy-color"></span>
+                        <span>Happy → Warm yellows/oranges, uplifting melodies</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color sad-color"></span>
+                        <span>Sad → Cool blues, gentle minor tones</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color angry-color"></span>
+                        <span>Angry → Deep reds, intense rhythms</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color surprised-color"></span>
+                        <span>Surprised → Bright magentas, sudden accents</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color fearful-color"></span>
+                        <span>Fearful → Dark purples, tense drones</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color neutral-color"></span>
+                        <span>Neutral → Soft grays, ambient pads</span>
+                    </div>
+                </div>
+                
+                <h3>Hackathon Theme</h3>
+                <p><em>"Speak Without Words"</em> — ChromaFlow lets you express yourself through color, light, and sound without uttering a single word.</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Scripts -->
+    <script src="emotion-detector.js"></script>
+    <script src="sound-engine.js"></script>
+    <script src="sketch.js"></script>
+</body>
+</html>
